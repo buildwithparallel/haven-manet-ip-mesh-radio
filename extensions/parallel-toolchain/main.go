@@ -1,4 +1,6 @@
-// Parallel Toolchain (haven-console): one page for a Haven mesh, served from the gate.
+// Parallel Toolchain (haven-console): one page for a Haven mesh, served by the
+// node the phone joined. It shows that radio's neighbors even when the gate
+// is out of range.
 //
 //	Performance  which node this phone is on, its route to the gate, signal,
 //	       internet pings and a speed test
@@ -8,8 +10,7 @@
 //	SDR    a live waterfall from any node with an RTL-SDR plugged in
 //
 // Every node runs the small agent in agent/haven-node.uc, and a node with an
-// RTL-SDR also runs the SDR agent in sdr-agent/. This program runs on the
-// gate only.
+// RTL-SDR also runs the SDR agent in sdr-agent/. This program runs on every node.
 package main
 
 import (
@@ -96,10 +97,11 @@ func loadOrCreateCert(dir string) (tls.Certificate, error) {
 }
 
 func main() {
-	addr := flag.String("addr", ":8443", "HTTPS listen address")
+	addr := flag.String("addr", ":8444", "HTTPS listen address")
 	dir := flag.String("dir", "/etc/haven-console", "directory for the TLS certificate")
 	agent := flag.String("agent", "http://127.0.0.1/cgi-bin/haven-node", "this node's agent URL")
 	extra := flag.String("nodes", "", "comma-separated extra node addresses to check")
+	talkUpstream := flag.String("talk-upstream", "", "HTTPS base URL of the mesh-wide Talk coordinator")
 	countName := flag.String("count-name", "", "name the count track uses on the channel (default: <hostname> count)")
 	flag.Parse()
 
@@ -119,24 +121,30 @@ func main() {
 	}
 
 	h := newHub()
+	talk, err := newTalkRelay(h, *talkUpstream)
+	if err != nil {
+		log.Fatalf("talk coordinator: %v", err)
+	}
 	col := newCollector(*agent, extras)
 	go col.run()
 	rt := newRouter(col)
-	go rt.run()
-	count := newCountSource(h, *countName, countTrack)
+	count := newCountSource(talk, *countName, countTrack)
+	counts := newCountController(count, col)
 
 	site, _ := fs.Sub(webFiles, "web")
 	files := http.FileServer(http.FS(site))
 	mux := http.NewServeMux()
-	mux.HandleFunc("/events", h.events)
-	mux.HandleFunc("/signal", h.signal)
+	mux.HandleFunc("/events", talk.events)
+	mux.HandleFunc("/signal", talk.signal)
 	mux.HandleFunc("/api/field", col.fieldHandler)
 	mux.HandleFunc("/api/mesh", col.meshHandler)
 	mux.HandleFunc("/api/route", rt.handler)
 	mux.HandleFunc("/api/ping", pingHandler)
 	mux.HandleFunc("/api/speed/down", speedDown)
 	mux.HandleFunc("/api/speed/up", speedUp)
-	mux.HandleFunc("/api/count", count.handler)
+	mux.HandleFunc("/api/count", counts.handler)
+	mux.HandleFunc("/api/count/local", count.handler)
+	mux.HandleFunc("/api/count/nodes", counts.nodes)
 	sdr := newSDRFinder(col)
 	mux.HandleFunc("/api/sdr", sdr.handler)
 	mux.HandleFunc("/sdr-node/", sdr.proxy)

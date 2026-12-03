@@ -28,24 +28,25 @@ type signalData struct {
 }
 
 type countSource struct {
-	hub   *hub
+	talk  *talkRelay
 	name  string
 	track []byte // Ogg Opus with 20 ms pages
 	api   *webrtc.API
 
 	mu    sync.Mutex
 	me    *talker
+	leave func()
 	stop  chan struct{}
 	peers map[string]*webrtc.PeerConnection
 	cands map[string][]webrtc.ICECandidateInit
 	out   *webrtc.TrackLocalStaticSample
 }
 
-func newCountSource(h *hub, name string, track []byte) *countSource {
+func newCountSource(talk *talkRelay, name string, track []byte) *countSource {
 	se := webrtc.SettingEngine{}
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
 	se.SetICEMulticastDNSMode(ice.MulticastDNSModeQueryOnly)
-	return &countSource{hub: h, name: name, track: track, api: webrtc.NewAPI(webrtc.WithSettingEngine(se))}
+	return &countSource{talk: talk, name: name, track: track, api: webrtc.NewAPI(webrtc.WithSettingEngine(se))}
 }
 
 func (c *countSource) on() bool {
@@ -73,7 +74,12 @@ func (c *countSource) start() error {
 	c.cands = map[string][]webrtc.ICECandidateInit{}
 	c.out = out
 
-	others, _ := c.hub.join(c.me)
+	others, leave, err := c.talk.joinCount(c.me)
+	if err != nil {
+		c.me, c.stop, c.peers, c.cands, c.out = nil, nil, nil, nil, nil
+		return err
+	}
+	c.leave = leave
 	go c.loop(c.me, c.stop)
 	go c.play(out, c.stop)
 	for _, p := range others { // a newcomer calls everyone already there
@@ -85,14 +91,16 @@ func (c *countSource) start() error {
 
 func (c *countSource) halt() {
 	c.mu.Lock()
-	me, stop, peers := c.me, c.stop, c.peers
-	c.me, c.stop, c.peers, c.cands, c.out = nil, nil, nil, nil, nil
+	me, leave, stop, peers := c.me, c.leave, c.stop, c.peers
+	c.me, c.leave, c.stop, c.peers, c.cands, c.out = nil, nil, nil, nil, nil, nil
 	c.mu.Unlock()
 	if me == nil {
 		return
 	}
 	close(stop)
-	c.hub.leave(me)
+	if leave != nil {
+		leave()
+	}
 	for _, pc := range peers {
 		pc.Close()
 	}
@@ -107,7 +115,7 @@ func (c *countSource) post(to string, d signalData) {
 		return
 	}
 	raw, _ := json.Marshal(d)
-	c.hub.send(to, map[string]any{"type": "signal", "from": me.id, "data": json.RawMessage(raw)})
+	c.talk.signalCount(me.id, to, json.RawMessage(raw))
 }
 
 func (c *countSource) peer(id string) (*webrtc.PeerConnection, error) {

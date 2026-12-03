@@ -19,9 +19,22 @@ Automated setup and utility scripts for Haven mesh nodes.
 | `optional/setup-cot-bridge.sh` | Install ATAK/CivTAK bridge | Any node (optional) |
 | `node-ops/haven-bridge-check.sh` | Boot-time health check — auto-repairs BATMAN bridge | All mesh nodes |
 | `node-ops/haven-diag.sh` | Diagnose mesh problems — prints plain-English verdicts | Any node |
+| `node-ops/haven-set-halow.sh` | Change HaLow channel/width live, reattach BATMAN, and roll back invalid settings | Any node |
 | `tools/rns_status.py` | Live Reticulum + HaLow network dashboard | Any node |
 | `tools/rns_send.py` | Send a message over Reticulum | Sender node |
 | `tools/rns_receive.py` | Receive messages over Reticulum | Receiver node |
+
+---
+
+## Change the HaLow channel without rebooting
+
+Copy `node-ops/haven-set-halow.sh` to `/usr/sbin/haven-set-halow`, then run it locally on every mesh node:
+
+```bash
+haven-set-halow 27 HT10
+```
+
+The helper reloads only the HaLow radio, reattaches its recreated interface to BATMAN-adv, and verifies that the hard interface is active. If the firmware rejects the channel/width combination, it automatically restores the previous settings. Nodes must use the same channel and width; change remote nodes before changing the node you are connected through.
 
 ---
 

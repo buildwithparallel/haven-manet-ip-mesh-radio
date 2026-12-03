@@ -55,7 +55,8 @@ var resolvers = []struct{ name, ip string }{
 
 var pingTime = regexp.MustCompile(`time=([0-9.]+) ?ms`)
 
-// pingHandler pings one public resolver from the gate. ?n= picks which one.
+// pingHandler pings one public resolver from the node serving this page.
+// On a point, that verifies the mesh path through the gate's uplink.
 func pingHandler(w http.ResponseWriter, r *http.Request) {
 	n, _ := strconv.Atoi(r.URL.Query().Get("n"))
 	t := resolvers[((n%len(resolvers))+len(resolvers))%len(resolvers)]

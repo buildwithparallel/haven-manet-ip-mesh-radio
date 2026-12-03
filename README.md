@@ -131,7 +131,8 @@ Flash the image onto a microSD card using Raspberry Pi Imager, insert it into th
 | **[ATAK Bridge](integrations/atak/README.md)** | ATAK/CivTAK situational awareness over Reticulum |
 | **[ADS-B to CoT](integrations/adsb/README.md)** | Aircraft tracking in TAK via RTL-SDR |
 | **[LoRa & Meshtastic](integrations/meshtastic/README.md)** | Meshtastic on a Haven: a USB LoRa radio (MeshToad) run by the Haven, or a sidecar board (Heltec V4) |
-| **[Parallel Toolchain](tools/haven-console/README.md)** | Phone web app served by the gate: field performance, live mesh view, push-to-talk |
+| **[Extensions](extensions/README.md)** | Add-on features anyone can build and share, and a template to start one |
+| **[Parallel Toolchain](extensions/parallel-toolchain/README.md)** | Extension: phone web app served by every node: live mesh view, reroute demo, range walk, push-to-talk |
 | **[Route view](tools/route-view/README.md)** | Live terminal view of how traffic reaches a node, made for screens and videos |
 | **[Scripts](scripts/README.md)** | Script reference and Reticulum demo tools |
 | **[AI Agents](AGENTS.md)** | Context for AI agents (Claude, Cursor, etc.) to diagnose and fix your mesh |
@@ -167,6 +168,7 @@ Contributions welcome. Examples:
 - [ ] Documentation improvements
 - [ ] Bug fixes and features
 - [ ] New use case write-ups
+- [ ] [Extensions](extensions/README.md): add-on features for other Haven owners. Start from the [template](extensions/_template/)
 
 ## License
 

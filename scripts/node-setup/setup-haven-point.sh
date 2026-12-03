@@ -25,8 +25,8 @@ GATEWAY_IP="10.41.0.1"        # Initial gate IP; openmanetd may reassign after b
 DNS_SERVERS="8.8.8.8 8.8.4.4"
 
 # HaLow radio settings - MUST MATCH GATE NODE
-HALOW_CHANNEL="28"
-HALOW_HTMODE="HT80"
+HALOW_CHANNEL="27"        # US channel 27 = 915.5 MHz
+HALOW_HTMODE="HT10"       # 1 MHz, maximum range
 
 # Client WiFi AP (2.4GHz only: USB, e.g. Panda RT5370) — use network 'ahwlan' (flat
 # 10.41.0.0/16, DHCP on the gate and, with POINT_DHCP, on this point too). This script does not configure onboard 5GHz; HaLow + USB 2.4G
@@ -58,6 +58,12 @@ echo ""
 if [ ! -f /etc/openwrt_release ]; then
     echo "ERROR: This script must be run on OpenWrt/OpenMANET"
     exit 1
+fi
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -f "$SCRIPT_DIR/../node-ops/haven-set-halow.sh" ]; then
+    cp "$SCRIPT_DIR/../node-ops/haven-set-halow.sh" /usr/sbin/haven-set-halow
+    chmod 755 /usr/sbin/haven-set-halow
 fi
 
 echo "[1/6] Setting hostname and password..."

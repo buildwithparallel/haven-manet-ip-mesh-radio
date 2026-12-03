@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -237,101 +236,58 @@ func (r *router) names(v *view, path []string) []string {
 func (r *router) handler(w http.ResponseWriter, req *http.Request) {
 	if req.URL.Query().Get("live") != "" {
 		watchers.touch()
-		r.waitTick(3 * time.Second)
 	}
 	r.col.fresh(10 * time.Second)
 	v := r.col.view()
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	now := time.Now()
 
 	type node struct {
-		N      string `json:"n"`
-		Gate   bool   `json:"gate,omitempty"`
-		Silent bool   `json:"silent,omitempty"`
-		Last   *int   `json:"last,omitempty"` // ms since heard
+		N    string `json:"n"`
+		Gate bool   `json:"gate,omitempty"`
+		Here bool   `json:"here,omitempty"`
 	}
-	type alt struct {
-		Via   string   `json:"via"` // "direct" or a node name
-		TP    *float64 `json:"tp"`
-		Best  bool     `json:"best,omitempty"`
-		Stale bool     `json:"stale,omitempty"`
+
+	// Route always means this Toolchain node to the mesh gate. It never lists
+	// unrelated destinations or asks the user to choose another node.
+	out := map[string]any{"nodes": []node{}, "status": "none", "now": time.Now().UnixMilli()}
+	here := v.local(r.col.selfIP)
+	if here == nil {
+		writeJSON(w, out)
+		return
 	}
-	nodes := []node{{N: v.name(r.gateMAC), Gate: true}}
-	macs := make([]string, 0, len(r.seen))
-	for mac := range r.seen {
-		if mac != r.gateMAC {
-			macs = append(macs, mac)
+	out["to"] = here.host
+	out["nodes"] = []node{{N: here.host, Here: true, Gate: v.gate != nil && here.mac == v.gate.mac}}
+	if v.gate == nil {
+		writeJSON(w, out)
+		return
+	}
+	out["gate"] = v.gate.host
+	if here.mac == v.gate.mac {
+		out["path"] = []string{here.host}
+		out["status"] = "local"
+		writeJSON(w, out)
+		return
+	}
+
+	path, complete := v.chain(here, v.gate.mac)
+	if !complete {
+		path = []string{here.host}
+	}
+	out["path"] = path
+	out["complete"] = complete
+	nodes := make([]node, 0, len(path))
+	for i, name := range path {
+		nodes = append(nodes, node{N: name, Here: i == 0, Gate: name == v.gate.host})
+	}
+	out["nodes"] = nodes
+	if complete {
+		out["status"] = "direct"
+		if len(path) > 2 {
+			out["status"] = "relayed"
 		}
 	}
-	sort.Slice(macs, func(i, j int) bool { return v.name(macs[i]) < v.name(macs[j]) })
-	dest := ""
-	want := strings.ToLower(req.URL.Query().Get("to"))
-	for _, mac := range macs {
-		n := node{N: v.name(mac)}
-		if d, ok := r.last[mac]; ok {
-			ms := int(d.Milliseconds())
-			n.Last = &ms
-			n.Silent = d > silentAfter
-		} else {
-			n.Silent = true
-		}
-		nodes = append(nodes, n)
-		if strings.ToLower(n.N) == want || mac == want {
-			dest = mac
-		}
+	if route := routeTo(here, v.gate.mac); route != nil && route.tp != nil {
+		tp := float64(int(*route.tp/100+0.5)) / 10
+		out["tp"] = tp
 	}
-	out := map[string]any{"gate": v.name(r.gateMAC), "nodes": nodes, "now": now.UnixMilli()}
-	if dest != "" {
-		out["to"] = v.name(dest)
-		path := r.paths[dest]
-		status := "none"
-		if path != nil {
-			status = "direct"
-			if len(path) > 2 {
-				status = "relayed"
-			}
-			for _, m := range path[1:] {
-				if t, ok := r.silentSince[m]; ok {
-					status = "lost"
-					out["lost"] = v.name(m)
-					out["lostMs"] = now.Sub(t).Milliseconds()
-					break
-				}
-			}
-			out["path"] = r.names(v, path)
-		}
-		out["status"] = status
-		alts := []alt{}
-		for _, e := range r.origs[dest] {
-			a := alt{Via: "direct", Best: e.Best, Stale: time.Duration(e.LastSeen)*time.Millisecond > silentAfter}
-			if e.Neigh != dest {
-				a.Via = v.name(e.Neigh)
-				if _, s := r.silentSince[e.Neigh]; s {
-					a.Stale = true
-				}
-			}
-			if e.TP != nil {
-				tp := float64(int(*e.TP/100+0.5)) / 10
-				a.TP = &tp
-				if e.Best {
-					out["tp"] = tp
-				}
-			}
-			alts = append(alts, a)
-		}
-		sort.Slice(alts, func(i, j int) bool { return alts[i].Best || (!alts[j].Best && alts[i].Via < alts[j].Via) })
-		out["alts"] = alts
-	}
-	evs := []routeEvent{}
-	for _, e := range r.events {
-		if e.Kind == "silent" || e.Kind == "back" || (dest != "" && e.Node == v.name(dest)) {
-			evs = append(evs, e)
-		}
-	}
-	if len(evs) > 12 {
-		evs = evs[len(evs)-12:]
-	}
-	out["events"] = evs
 	writeJSON(w, out)
 }

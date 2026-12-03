@@ -89,6 +89,7 @@
   .pstate { font-size: 12px; padding: 2px 8px; border-radius: 99px; margin-left: 6px; background: #1c1c26; color: var(--muted); }
   .pstate.connected { background: rgba(46,204,113,.15); color: var(--ok); }
   .pstate.failed, .pstate.disconnected { background: rgba(255,77,79,.15); color: var(--bad); }
+  .countpick { width: 100%; padding: 9px 10px; margin: 4px 0 10px; }
   .hidden { display: none !important; }
   .top { position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 8px 0 2px; margin: -8px 0 12px; }
   .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
@@ -97,12 +98,18 @@
   .chip .ic svg { width: 15px; height: 15px; }
   .chip .sub { color: var(--muted); font-weight: 500; }
   .chip.dim { opacity: .7; }
+  #barNode { display: contents; }
+  .netstate { padding-left: 10px; }
+  .netdot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 3px rgba(138,138,153,.13); }
+  .netstate.online .netdot { background: var(--ok); box-shadow: 0 0 0 3px rgba(46,204,113,.15); }
+  .netstate.offline .netdot { background: var(--bad); box-shadow: 0 0 0 3px rgba(255,77,79,.15); }
   /* route tab */
   .rpick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .rpick button { font: inherit; font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; }
   .rpick button.on { background: var(--blue); border-color: var(--blue); color: #fff; }
   .rbanner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
   .rpill { font-weight: 800; font-size: 20px; letter-spacing: .06em; padding: 6px 14px; border-radius: 10px; }
+  .rpill.local { background: var(--blue); color: #fff; }
   .rpill.direct { background: var(--ok); color: #04170b; } .rpill.relayed { background: var(--warn); color: #1a1000; }
   .rpill.lost, .rpill.none { background: var(--bad); color: #fff; } .rpill.lost { animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .55; } }
@@ -115,7 +122,6 @@
   .flow { stroke-dasharray: 2 24; stroke-linecap: round; animation: flow .6s linear infinite; }
   @keyframes flow { to { stroke-dashoffset: -26; } }
   .breathe { animation: pulse 1s ease-in-out infinite; }
-  #rEvents li { font-size: 15px; }
   body.present { max-width: none; padding: 16px 24px; }
   body.present header, body.present .top, body.present .hide-present { display: none !important; }
   body.present .rpill { font-size: 30px; } body.present .rtext { font-size: 28px; }
@@ -134,10 +140,7 @@
     #meshNodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; align-items: start; }
     #meshNodes > .card { margin-bottom: 0; }
     #meshNodes > :not(.card) { grid-column: 1 / -1; }
-    #route.active { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: auto auto auto auto auto 1fr; gap: 0 16px; align-items: start; }
-    #route > .intro, #route > .rpick { grid-column: 1 / -1; }
-    #route > .rmain { grid-column: 1; grid-row: 3 / -1; }
-    #route > .card:not(.rmain), #route > #rPresentBtn { grid-column: 2; }
+    #route.active { display: block; }
     #rSvg { max-height: calc(100vh - 300px); }
     body.present #rSvg { max-height: calc(100vh - 160px); }
     #field.active { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; align-items: start; }
@@ -218,7 +221,10 @@
   <button class="helpbtn" id="helpBtn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>Help</button>
 </header>
 <div class="top">
-  <div class="bar" id="bar"><span class="chip"><span class="ic"></span><span class="sub">Finding your node…</span></span></div>
+  <div class="bar" id="bar">
+    <span class="chip netstate checking" id="netState"><span class="netdot"></span><span id="netText">Checking internet…</span></span>
+    <span id="barNode"><span class="chip"><span class="ic"></span><span class="sub">Finding your node…</span></span></span>
+  </div>
   <nav>
     <button data-tab="mesh" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.3"/><circle cx="19" cy="6" r="2.3"/><circle cx="12" cy="18.5" r="2.3"/><path d="M7.3 6h9.4M6.2 8l4.6 8.4M17.8 8l-4.6 8.4"/></svg>Mesh</button>
     <button data-tab="route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M7.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.8"/></svg>Route</button>
@@ -233,24 +239,29 @@
 <section id="field">
   <div class="intro hide-present">
     <h2>My Link</h2>
-    <p class="lede">Tune the node you're connected to: its placement, its antenna and its link back to the gate.</p>
-    <details class="how" data-how="field" open>
+    <p class="lede">Signal, route, and internet from this node.</p>
+    <details class="how" data-how="field">
       <summary>How to use it</summary>
-      <ol><li>Join the Wi-Fi of the node you want to tune. <b>You are on</b> confirms which node that is.</li><li>Watch <b>HaLow signal</b> while you move the node, raise it, or adjust or swap its antenna. It updates every few seconds; closer to zero is better (−50 dBm strong, −80 dBm weak).</li><li>Check <b>Route to the gate</b>: direct (one hop) is best. If it's relaying through other nodes, a better spot or antenna may get it a direct link.</li><li><b>Internet, from the gate</b> pings public DNS servers (Cloudflare, Google, Quad9) every 5 seconds. Lines coming back means traffic gets across the mesh and out to the internet.</li><li>Stand still and press <b>Run test</b> to measure speed from this node to the gate. Run it before and after a change to compare.</li></ol>
-      <p class="note"><b>Good to know:</b> the speed test stops at the gate, so it measures the mesh, not your internet line. If the pings fail but the speed test works, look at the gate's uplink.</p>
+      <ol><li>Join the Wi-Fi of the node you want to tune. <b>You are on</b> confirms which node that is.</li><li>Watch <b>HaLow signal</b> while you move the node, raise it, or adjust its antenna. Closer to zero is better (−50 dBm strong, −80 dBm weak).</li><li>Check <b>Route to the gate</b>: direct is one hop; relayed goes through another node.</li><li>Press <b>Start pings</b> to check public DNS through the mesh.</li></ol>
     </details>
   </div>
-  <div class="live hide-present" data-live="field" data-idle="Paused. Press Start to watch this node's signal and internet live."><button class="action">Start</button><span class="livetext">Paused. Press Start to watch this node's signal and internet live.</span></div>
+  <div class="live hide-present" data-live="field" data-idle="Paused. Press Start to watch this node's signal live."><button class="action">Start</button><span class="livetext">Paused. Press Start to watch this node's signal live.</span></div>
   <div class="card">
     <div class="label">You are on</div>
     <div class="big" id="fOn">—</div>
     <div class="small" id="fModel"></div>
+    <div class="small" id="fTxp"></div>
     <div class="small" id="fWifi" style="margin-top:6px"></div>
   </div>
   <div class="card">
     <div class="label">Route to the gate</div>
     <div class="route" id="fRoute">—</div>
     <span class="status hidden" id="fStatus"></span>
+  </div>
+  <div class="card">
+    <div class="label">Radios in range</div>
+    <ul class="plain" id="fHeard"></ul>
+    <div class="small">Signal measured here.</div>
   </div>
   <div class="grid">
     <div class="card">
@@ -265,17 +276,10 @@
     </div>
   </div>
   <div class="card">
-    <div class="label">Speed test to the gate</div>
-    <div class="grid" style="margin:6px 0 10px">
-      <div><div class="small">Download</div><div class="big" id="sDown">—</div></div>
-      <div><div class="small">Upload</div><div class="big" id="sUp">—</div></div>
-    </div>
-    <button class="action" id="sRun">Run test</button>
-    <div class="small" style="margin-top:8px">Stand still while it runs. It sends 4 MB down and 2 MB up across every hop to the gate, and stops at the gate, so the internet line is not included. On a 1 or 2 MHz channel the test fills the link while it runs.</div>
-  </div>
-  <div class="card">
-    <div class="label">Internet, from the gate</div>
-    <div class="small" style="margin-bottom:6px">A new line every 5 seconds means this phone got an answer back across the mesh.</div>
+    <div class="label">DNS pings</div>
+    <div class="small" style="margin-bottom:8px">Public resolvers through the mesh.</div>
+    <button class="action secondary" id="pToggle">Start pings</button>
+    <div class="small" id="pState" style="margin:8px 0">Stopped</div>
     <ul class="plain" id="pings"></ul>
   </div>
   <div class="small" id="fNote"></div>
@@ -285,8 +289,8 @@
 <section id="mesh" class="active">
   <div class="intro hide-present">
     <h2>Mesh</h2>
-    <p class="lede">Every node on your mesh, refreshed every few seconds.</p>
-    <details class="how" data-how="mesh" open>
+    <p class="lede" id="meshLede">Radios this node can hear and their signal.</p>
+    <details class="how" data-how="mesh">
       <summary>How to use it</summary>
       <ol><li>Each card is one node: its name, hardware, mesh address and transmit power (TX).</li><li>The route under the name is how that node reaches the gate. <span class="ok">Direct</span> is one HaLow hop; <span style="color:var(--warn)">Relayed</span> goes through other nodes.</li><li>The table lists the neighbors it hears. <b>Signal</b>: −50 dBm is strong, −80 dBm is weak. <b>Sends</b> and <b>Receives</b> are the HaLow link speed each way.</li></ol>
       <p class="note"><b>Good to know:</b> a node that's missing is off, out of range, or doesn't have the Toolchain's node agent installed.</p>
@@ -300,28 +304,17 @@
 <section id="route">
   <div class="intro hide-present">
     <h2>Route</h2>
-    <p class="lede">See what the mesh routing, batman-adv (B.A.T.M.A.N. V), is doing: the path it picked from a node to the gate, and how it changes. Use it to debug routes and to show self-healing.</p>
-    <details class="how" data-how="route" open>
+    <p class="lede">This node’s current path to the mesh gate.</p>
+    <details class="how" data-how="route">
       <summary>How to use it</summary>
-      <ol><li>Pick a node to watch. The bright, moving line is the path batman-adv is using right now; dashed lines are backup paths it knows about.</li><li><b>Paths the gate knows</b> lists every path with its estimated speed. batman-adv uses the fastest, so this shows why it picked the path it did.</li><li>Cover a relay node's antenna or switch it off. The line turns red, then jumps to a backup path, and <b>Rerouted in</b> shows how long that took.</li><li><b>What happened</b> logs every change, to catch a route that keeps flapping or a node that drops out.</li><li><b>Present full screen</b> shows just the diagram, for a laptop or TV.</li></ol>
-      <p class="note"><b>Good to know:</b> batman-adv checks every path about once a second, from small messages each node sends. A slow reroute usually means the dropped link took a few seconds to be noticed as gone.</p>
+      <ol><li>Join a node’s Wi-Fi and open its Toolchain.</li><li>Press <b>Start</b> to watch that node’s active path to the gate.</li><li><b>Direct</b> is one HaLow hop. <b>Relayed</b> shows each relay in order. <b>No route</b> means this node cannot currently reach the gate.</li></ol>
     </details>
   </div>
-  <div class="live hide-present" data-live="route" data-idle="Paused: nothing is tracing routes. Press Start to watch them live."><button class="action">Start</button><span class="livetext">Paused: nothing is tracing routes. Press Start to watch them live.</span></div>
-  <div class="rpick hide-present" id="rPick"></div>
+  <div class="live hide-present" data-live="route" data-idle="Paused. Press Start to watch this node’s route."><button class="action">Start</button><span class="livetext">Paused. Press Start to watch this node’s route.</span></div>
   <div class="card rmain">
     <div class="rbanner"><span class="rpill" id="rPill">…</span><span class="rtext" id="rText"></span></div>
     <div class="rstats" id="rStats"></div>
     <svg id="rSvg" viewBox="0 0 1000 570" role="img" aria-label="Route diagram"></svg>
-  </div>
-  <div class="card hide-present">
-    <div class="label">Paths the gate knows</div>
-    <table id="rAlts"></table>
-    <div class="small" style="margin-top:6px">batman-adv checks every path each second and uses the fastest. The others are backups, ready to take over.</div>
-  </div>
-  <div class="card">
-    <div class="label">What happened</div>
-    <ul class="plain" id="rEvents"></ul>
   </div>
   <button class="action secondary hide-present" id="rPresentBtn">Present full screen</button>
 </section>
@@ -332,7 +325,7 @@
   <div class="intro hide-present">
     <h2>Talk</h2>
     <p class="lede">Push-to-talk voice between phones on the mesh. No internet or cell service needed.</p>
-    <details class="how" data-how="talk" open>
+    <details class="how" data-how="talk">
       <summary>How to use it</summary>
       <ol><li>Enter your name and press <b>Join</b>. Allow the microphone to talk, or decline it to only listen.</li><li>Hold the big button, or the space bar on a laptop, while you speak.</li><li>Everyone who has joined hears you, whichever node's Wi-Fi they're on.</li></ol>
       <p class="note"><b>Good to know:</b> the count track at the bottom is a test: the gate plays someone counting, so a skip in the count shows the moment the mesh rerouted.</p>
@@ -342,7 +335,7 @@
     <div class="label">Your name</div>
     <input id="tName" maxlength="32" autocomplete="off" placeholder="e.g. Tim">
     <button class="action" id="tJoinBtn">Join</button>
-    <div class="small" id="tJoinNote" style="margin-top:8px">Audio goes phone to phone over the mesh. Allow the microphone to talk, or decline it to listen only.</div>
+    <div class="small" id="tJoinNote" style="margin-top:8px">Audio stays on the mesh.</div>
   </div>
   <div class="card hidden" id="tPanel">
     <button id="ptt">Hold to talk</button>
@@ -352,8 +345,10 @@
   <h3 class="part">Testing</h3>
   <div class="card">
     <div class="label">Count track</div>
-    <div class="small" style="margin-bottom:8px">The gate joins the channel and plays a recording of someone counting. Listen from another node's Wi-Fi: the count crosses HaLow, so a reroute shows up as a skip.</div>
-    <button class="action secondary" id="tCount">Play count from the gate</button>
+    <div class="small" id="tCountListen">Listening on this node.</div>
+    <label class="small" for="tCountNode">Play from</label>
+    <select class="countpick" id="tCountNode"><option value="">Finding other nodes…</option></select>
+    <button class="action secondary" id="tCount">Play count</button>
   </div>
   <div class="card hidden" id="tPeersCard">
     <div class="label">On the channel</div>
@@ -366,8 +361,8 @@
 <section id="adsb">
   <div class="intro hide-present">
     <h2>ADS-B</h2>
-    <p class="lede">Live aircraft overhead, picked up by a node with an RTL-SDR, on a map that works with no internet.</p>
-    <details class="how" data-how="adsb" open>
+    <p class="lede">Offline map of aircraft heard by the SDR.</p>
+    <details class="how" data-how="adsb">
       <summary>How to use it</summary>
       <ol><li>Aircraft broadcast their position, altitude and speed on 1090 MHz (ADS-B). The node decodes them and puts them on the map, with the trail each one has flown.</li><li>The list shows every aircraft heard in the last minute, the most recent first. Tap one to find it on the map.</li><li>Tap an aircraft on the map for its details. The map is built in, so it works with no internet.</li><li>The same aircraft go to ATAK on the mesh as map markers (CoT), so a team sees them next to each other.</li></ol>
       <p class="note"><b>Good to know:</b> ADS-B and the SDR tab share the node's RTL-SDR. While anyone has the SDR tab open, ADS-B pauses and this map stops updating; it comes back 30 seconds after they leave. Range depends on the antenna: a 1090 MHz antenna up high hears aircraft over 100 miles away.</p>
@@ -392,8 +387,8 @@
 <section id="sdr">
   <div class="intro hide-present">
     <h2>SDR</h2>
-    <p class="lede">Signals intelligence (SIGINT) from a node with an RTL-SDR plugged in: find active networks in the area and work out what they are.</p>
-    <details class="how" data-how="sdr" open>
+    <p class="lede">Find and identify nearby radio signals.</p>
+    <details class="how" data-how="sdr">
       <summary>How to use it</summary>
       <ol><li><b>Scan band</b>: pick a band and press <b>Start</b>. A signal that keeps coming back at one frequency is an active network. The orange line holds the strongest signal seen.</li><li><b>Tap a signal</b> to zoom in on it. <b>Zoom in</b> shows about 2 MHz live, fast enough to see LoRa chirps: the diagonal lines inside a burst.</li><li>Press <b>Identify</b> and make the radio transmit (for Reticulum, send an announce). The node listens for 6 seconds and tests every burst it hears: LoRa, with its bandwidth, spreading factor (SF), and coding rate; FSK; wideband signals like Wi-Fi HaLow; or a steady carrier. It also says when the settings match Meshtastic or LoRaWAN.</li><li>Use what it found to set up a radio and try to talk to it. To measure by hand instead, press <b>Freeze</b> and drag a box across one chirp: its width is the bandwidth and its length gives the SF.</li></ol>
       <p class="note"><b>Good to know:</b> this only listens; it never transmits. While the SDR is in use, the node pauses ADS-B, and restarts it 30 seconds after you leave this tab. A strong transmitter next to the SDR, like the node's own HaLow radio, can swamp it: lower the gain or move the antennas apart.</p>
@@ -420,7 +415,7 @@
       <button class="action secondary" id="sFreeze" hidden>Freeze</button>
       <button class="action" id="sIdent">Identify</button>
     </div>
-    <div class="small" style="margin:-2px 0 6px"><b>Gain</b> is how much the receiver amplifies. Use 0–10 dB when a transmitter close by swamps the view, and 30–40 dB to pick up distant signals. <b>Auto gain</b> lets the radio choose and keep changing it, so levels jump around and signals are hard to compare; a fixed number is better for hunting.</div>
+    <div class="small" style="margin:-2px 0 6px">Fixed gain is easier to compare. Start low for nearby signals.</div>
     <div id="sStatus">Press Start to scan the band.</div>
     <div class="card">
       <canvas id="sSpec"></canvas>
@@ -442,25 +437,26 @@
 <dialog id="guide" aria-labelledby="gTitle">
   <div class="gwrap">
     <h2 id="gTitle">Parallel Toolchain</h2>
-    <p class="lede">Live tools for your Haven mesh. Your gate node serves this page, so it works with no internet. Open it from any phone or laptop on a Haven node's Wi-Fi. Each tool stays idle until you press Start, so nothing uses the mesh when nobody's looking.</p>
+    <p class="lede">Live tools for the node you joined.</p>
     <div class="label">The tools</div>
     <ul class="gtools">
-      <li><button data-go="mesh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.3"/><circle cx="19" cy="6" r="2.3"/><circle cx="12" cy="18.5" r="2.3"/><path d="M7.3 6h9.4M6.2 8l4.6 8.4M17.8 8l-4.6 8.4"/></svg><b>Mesh</b><span>Every node at a glance: whether it's up, how it reaches the gate, and how well it hears its neighbors. Use it after you set up or move a node.</span></button></li>
-      <li><button data-go="route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M7.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.8"/></svg><b>Route</b><span>See what the mesh routing (batman-adv, B.A.T.M.A.N. V) is doing: the path it picked, the backups it holds, and how fast it reroutes when a link drops. Use it to debug a route or show self-healing.</span></button></li>
-      <li><button data-go="field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/><path d="M9.5 9.5a3.6 3.6 0 0 1 5 0M8 7.5a6 6 0 0 1 8 0"/></svg><b>My Link</b><span>Tune the node you're connected to: watch its HaLow signal while you move it or adjust its antenna, check it reaches public DNS servers, and run a speed test to the gate.</span></button></li>
-      <li><button data-go="talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></svg><b>Talk</b><span>Push-to-talk voice between phones on the mesh, with no internet or cell service.</span></button></li>
-      <li><button data-go="adsb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c.9 0 1.5.8 1.5 1.8V9l7.5 4.2v2.1l-7.5-2.2v4.6l2.3 1.8v1.7L12 20.3l-3.8.9v-1.7l2.3-1.8v-4.6L3 15.3v-2.1L10.5 9V4.3c0-1 .6-1.8 1.5-1.8z"/></svg><b>ADS-B</b><span>Live aircraft overhead, picked up by a node with an RTL-SDR, on a map that works with no internet. The same aircraft go to ATAK on the mesh.</span></button></li>
-      <li><button data-go="sdr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h3l2-6 3 13 3-15 3 12 2-4h4"/></svg><b>SDR</b><span>Signals intelligence (SIGINT) from a node with an RTL-SDR plugged in: scan the spectrum for active LoRa and other networks, then read their settings to work out what they are.</span></button></li>
+      <li><button data-go="mesh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.3"/><circle cx="19" cy="6" r="2.3"/><circle cx="12" cy="18.5" r="2.3"/><path d="M7.3 6h9.4M6.2 8l4.6 8.4M17.8 8l-4.6 8.4"/></svg><b>Mesh</b><span>Nearby radios and signal.</span></button></li>
+      <li><button data-go="route"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M7.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.8"/></svg><b>Route</b><span>Path to the gate.</span></button></li>
+      <li><button data-go="field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/><path d="M9.5 9.5a3.6 3.6 0 0 1 5 0M8 7.5a6 6 0 0 1 8 0"/></svg><b>My Link</b><span>Signal, route, and DNS pings.</span></button></li>
+      <li><button data-go="talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"/></svg><b>Talk</b><span>Push-to-talk.</span></button></li>
+      <li><button data-go="adsb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c.9 0 1.5.8 1.5 1.8V9l7.5 4.2v2.1l-7.5-2.2v4.6l2.3 1.8v1.7L12 20.3l-3.8.9v-1.7l2.3-1.8v-4.6L3 15.3v-2.1L10.5 9V4.3c0-1 .6-1.8 1.5-1.8z"/></svg><b>ADS-B</b><span>Offline aircraft map.</span></button></li>
+      <li><button data-go="sdr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h3l2-6 3 13 3-15 3 12 2-4h4"/></svg><b>SDR</b><span>Find and identify radio signals.</span></button></li>
     </ul>
-    <div class="label">Words to know</div>
-    <dl class="gwords">
-      <dt>Gate</dt><dd>The node with the internet uplink. This page runs on it.</dd>
-      <dt>Point</dt><dd>Any other node. Points pass traffic to each other and to the gate.</dd>
-      <dt>HaLow</dt><dd>The long-range Wi-Fi, around 900 MHz, that nodes use to reach each other.</dd>
-      <dt>Hop</dt><dd>One HaLow link. Direct means one hop to the gate; relayed means through other nodes.</dd>
-      <dt>dBm</dt><dd>Signal strength. Closer to zero is stronger: −50 is strong, −80 is weak, below −90 drops out.</dd>
-      <dt>Mb/s</dt><dd>Speed, in megabits per second.</dd>
-    </dl>
+    <details class="how" data-how="terms">
+      <summary>Terms</summary>
+      <dl class="gwords">
+        <dt>Gate</dt><dd>The node with the internet uplink.</dd>
+        <dt>HaLow</dt><dd>The long-range link between nodes.</dd>
+        <dt>Hop</dt><dd>One HaLow link.</dd>
+        <dt>dBm</dt><dd>Signal strength; closer to zero is stronger.</dd>
+        <dt>Mb/s</dt><dd>Speed in megabits per second.</dd>
+      </dl>
+    </details>
     <button class="action" id="guideClose">Got it</button>
   </div>
 </dialog>
@@ -484,25 +480,48 @@ async function getJSON(url, ms = 6000) {
   } finally { clearTimeout(t); }
 }
 
+// Internet from this node. On a point, success includes the mesh path to the gate.
+let internetCheck = 0;
+async function refreshInternet() {
+  const el = $("#netState");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const d = await getJSON("/api/ping?n=" + (internetCheck++ % 3), 3000);
+      if (d.ok) {
+        el.className = "chip netstate online";
+        $("#netText").textContent = "Internet";
+        el.title = d.name + " · " + Math.round(d.ms) + " ms";
+        return;
+      }
+    } catch (_) {}
+  }
+  el.className = "chip netstate offline";
+  $("#netText").textContent = "No internet";
+  el.title = "No public DNS resolver answered";
+}
+refreshInternet();
+setInterval(refreshInternet, 15000);
+
 // ---------- tabs ----------
 document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
   tab = b.dataset.tab;
   document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
   document.querySelectorAll("section").forEach((s) => s.classList.toggle("active", s.id === tab));
   try { localStorage.setItem("parallel-toolchain-tab", tab); } catch (_) {}
+  if (tab !== "field") stopPings();
   stopLive();
   if (tab !== "route" && document.body.classList.contains("present")) setPresent(false);
   setTimeout(() => (tab === "sdr" ? openSDR() : closeSDR()), 0);
   if (tab === "adsb") setTimeout(() => openADSB(), 0);   // finds the node; Start shows aircraft
 }));
-// "How to use it" on each tab: open until you close it, then stays closed.
+// Detailed instructions stay out of the way until the user opens them.
 document.querySelectorAll("details.how").forEach((d) => {
-  const key = "parallel-toolchain-how-" + d.dataset.how;
-  try { if (localStorage.getItem(key) === "closed") d.open = false; } catch (_) {}
+  const key = "parallel-toolchain-how-v2-" + d.dataset.how;
+  try { d.open = localStorage.getItem(key) === "open"; } catch (_) { d.open = false; }
   d.addEventListener("toggle", () => { try { localStorage.setItem(key, d.open ? "open" : "closed"); } catch (_) {} });
 });
 
-// Welcome guide: on the first visit, and from Help.
+// The compact feature guide opens only when Help is pressed.
 function openGuide() { const g = $("#guide"); if (!g.open) g.showModal(); }
 $("#helpBtn").addEventListener("click", openGuide);
 $("#guideClose").addEventListener("click", () => $("#guide").close());
@@ -513,13 +532,6 @@ $("#guide").addEventListener("click", (e) => {
   $("#guide").close();
   document.querySelector(`nav button[data-tab="${b.dataset.go}"]`)?.click();
 });
-try {
-  if (!localStorage.getItem("parallel-toolchain-welcomed")) {
-    localStorage.setItem("parallel-toolchain-welcomed", "1");
-    if (!location.hash) openGuide();
-  }
-} catch (_) {}
-
 // A link can open a tab directly (…:8443/#route); otherwise reopen the last one.
 try {
   const want = location.hash.slice(1) || localStorage.getItem("parallel-toolchain-tab");
@@ -541,7 +553,7 @@ const ICON = {
   route: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="5" r="2.2"/><path d="M7.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7.8"/></svg>',
 };
 function band(mhz) { return mhz == null ? "" : mhz < 3000 ? "2.4 GHz" : mhz < 5925 ? "5 GHz" : "6 GHz"; }
-const CHIP_TIP = { wifi: "A Wi-Fi network on the node you're connected to", halow: "The HaLow channel the nodes use to reach each other", route: "How the node you're on reaches the gate" };
+const CHIP_TIP = { wifi: "A Wi-Fi network on the node you're connected to", halow: "The HaLow channel the nodes use to reach each other", route: "The next mesh node this node sends traffic to" };
 function chip(icon, main, sub, cls) {
   const tip = icon === ICON.wifi ? CHIP_TIP.wifi : icon === ICON.halow ? CHIP_TIP.halow : icon === ICON.route ? CHIP_TIP.route : "";
   return '<span class="chip ' + (cls || "") + '"' + (tip ? ' title="' + tip + '"' : "") + '><span class="ic">' + icon + "</span><span>" + main +
@@ -556,14 +568,15 @@ function renderBar(d) {
   });
   const h = d.halowch;
   if (h) c.push(chip(ICON.halow, "HaLow · " + h.mhz.toFixed(1) + " MHz",
-    [h.ch != null ? "ch " + h.ch : "", h.w ? h.w + " MHz wide" : "", h.pw && h.pw !== h.w ? h.pw + " MHz primary" : ""].filter(Boolean).join(" · ")));
+    [h.ch != null ? "ch " + h.ch : "", h.w ? h.w + " MHz wide" : "", h.pw && h.pw !== h.w ? h.pw + " MHz primary" : "",
+      d.txp != null ? d.txp + " dBm TX" : ""].filter(Boolean).join(" · ")));
   if (d.chain) {
-    const cls = d.hops === 0 ? "direct" : !d.complete ? "none" : d.hops === 1 ? "direct" : "relayed";
-    const txt = d.hops === 0 ? "On the gate" : !d.complete ? "No full route" : d.hops === 1 ? "Direct to gate" : "Relayed, " + d.hops + " hops";
-    c.push(chip(ICON.route, txt, d.tp != null && d.hops ? d.tp + " Mb/s" : "", cls));
+    const next = d.chain.length > 1 ? d.chain[1] : "none";
+    const cls = next === "none" ? "dim" : !d.complete ? "none" : d.hops === 1 ? "direct" : "relayed";
+    c.push(chip(ICON.route, "Next hop", esc(next), cls));
   }
   if (!c.length) c.push(chip("", '<span class="sub">' + esc(d.note || "Finding your node…") + "</span>"));
-  $("#bar").innerHTML = c.join("");
+  $("#barNode").innerHTML = c.join("");
 }
 
 function routeHTML(chain) {
@@ -574,10 +587,10 @@ function routeHTML(chain) {
 async function refreshField() {
   try {
     const d = await getJSON("/api/field" + (liveTab === "field" ? "?live=1" : ""));
-    if (d.on && d.on !== d.gate) myNode = d.on;
     renderBar(d);
     $("#fOn").textContent = d.on || "—";
     $("#fModel").textContent = shortModel(d.model);
+    $("#fTxp").textContent = d.txp != null ? "HaLow TX: " + d.txp + " dBm" : "";
     $("#fWifi").textContent = d.wifi != null ? "Your Wi-Fi signal at this node: " + dbm(d.wifi) : "";
     const st = $("#fStatus");
     if (d.chain) {
@@ -594,10 +607,15 @@ async function refreshField() {
     h.textContent = d.hops === 0 ? "—" : dbm(d.halow);
     h.className = "big " + sigClass(d.halow);
     $("#fTp").textContent = d.tp != null && d.hops !== 0 ? d.tp + " Mb/s" : "—";
+    const heard = d.heard || [];
+    $("#fHeard").innerHTML = heard.length ? heard.map((h) => "<li><b>" + esc(h.n) + '</b> <span class="' + sigClass(h.s) + '">' + dbm(h.s) + "</span>" +
+      ' <span class="small">· ' + (h.txp != null ? h.txp + " dBm TX" : "TX unknown") + "</span>" +
+      (h.l ? ' <span class="small">' + esc(h.l === "ESTAB" ? "up" : h.l) + "</span>" : "") + "</li>").join("") :
+      '<li class="small">No HaLow neighbor right now.</li>';
     $("#fNote").textContent = d.note || "Updated " + new Date().toLocaleTimeString();
   } catch (e) {
-    $("#bar").innerHTML = chip("", '<span class="sub">No answer from the gate</span>', "", "none");
-    $("#fNote").textContent = "No answer from the gate at " + new Date().toLocaleTimeString() + ".";
+    // Keep the last good readings on screen through a slow or missed refresh.
+    $("#fNote").textContent = "Update delayed · retrying at " + new Date().toLocaleTimeString();
   }
 }
 
@@ -617,43 +635,36 @@ async function pingOnce() {
   while ($("#pings").children.length > 20) $("#pings").lastChild.remove();
 }
 
-async function speedTest() {
-  const btn = $("#sRun");
-  btn.disabled = true; $("#sDown").textContent = "…"; $("#sUp").textContent = "—";
-  try {
-    let t = performance.now();
-    const res = await fetch("/api/speed/down?mb=4&r=" + Math.random(), { cache: "no-store" });
-    const got = (await res.arrayBuffer()).byteLength;
-    $("#sDown").textContent = ((got * 8) / ((performance.now() - t) / 1000) / 1e6).toFixed(1) + " Mb/s";
-    $("#sUp").textContent = "…";
-    const body = new Uint8Array(2 << 20);
-    t = performance.now();
-    await fetch("/api/speed/up", { method: "POST", body, cache: "no-store" });
-    $("#sUp").textContent = ((body.length * 8) / ((performance.now() - t) / 1000) / 1e6).toFixed(1) + " Mb/s";
-  } catch (e) {
-    if ($("#sDown").textContent === "…") $("#sDown").textContent = "failed";
-    $("#sUp").textContent = "failed";
-  }
-  btn.disabled = false;
+let pingTimer = null, pingRun = 0, pingActive = false;
+async function startPings() {
+  if (pingActive) return;
+  pingActive = true;
+  const run = ++pingRun;
+  $("#pToggle").textContent = "Stop pings";
+  $("#pToggle").classList.remove("secondary");
+  $("#pState").textContent = "Running · every 5 seconds";
+  await pingOnce();
+  if (run === pingRun) pingTimer = setInterval(pingOnce, 5000);
 }
-$("#sRun").addEventListener("click", speedTest);
+function stopPings() {
+  pingActive = false;
+  pingRun++;
+  clearInterval(pingTimer);
+  pingTimer = null;
+  $("#pToggle").textContent = "Start pings";
+  $("#pToggle").classList.add("secondary");
+  $("#pState").textContent = "Stopped";
+}
+$("#pToggle").addEventListener("click", () => pingActive ? stopPings() : startPings());
 
 // ---------- route ----------
-let rTo = null, rData = null, rAt = 0, myNode = null, rSlots = {}, rSlotsKey = "";
-try { rTo = localStorage.getItem("parallel-toolchain-route"); } catch (_) {}
+let rData = null;
 const RICON = {
   phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   relay: '<path d="M12 10v12"/><circle cx="12" cy="8" r="2"/><path d="M8 4a6 6 0 0 0 0 8"/><path d="M16 4a6 6 0 0 1 0 8"/><path d="M5 1.5a10 10 0 0 0 0 13"/><path d="M19 1.5a10 10 0 0 1 0 13"/>',
   gate: '<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5a14 14 0 0 1 0 19"/><path d="M12 2.5a14 14 0 0 0 0 19"/>',
 };
 const COL = { ok: "#2ecc71", warn: "#f5a623", bad: "#ff4d4f", gate: "#38b6ff", idle: "#5a5a6a" };
-
-function rPickDest(d) {
-  const names = d.nodes.filter((n) => !n.gate).map((n) => n.n);
-  if (rTo && names.includes(rTo)) return rTo;
-  if (myNode && names.includes(myNode)) return myNode;
-  return names.includes("blue") ? "blue" : names[0] || null;
-}
 
 function svgNode(x, y, name, sub, color, icon, extra) {
   return '<g' + (extra || "") + '>' +
@@ -666,106 +677,50 @@ function svgNode(x, y, name, sub, color, icon, extra) {
 function renderRoute() {
   const d = rData;
   if (!d) return;
-  const byName = {};
-  d.nodes.forEach((n) => (byName[n.n] = n));
-  $("#rPick").innerHTML = d.nodes.filter((n) => !n.gate).map((n) =>
-    '<button data-n="' + esc(n.n) + '" class="' + (n.n === d.to ? "on" : "") + '">' + esc(n.n) + "</button>").join("");
-  const lostSecs = d.lostMs != null ? (d.lostMs + (Date.now() - rAt)) / 1000 : 0;
-
-  // banner
   const pill = $("#rPill");
   pill.className = "rpill " + (d.status || "none");
   const path = d.path || [];
-  if (d.status === "direct") { pill.textContent = "DIRECT"; $("#rText").textContent = path.join(" → ") + ", one HaLow hop"; }
-  else if (d.status === "relayed") { pill.textContent = "RELAYED"; $("#rText").textContent = "through " + path.slice(1, -1).join(", ") + ", " + (path.length - 1) + " HaLow hops"; }
-  else if (d.status === "lost") { pill.textContent = "LINK LOST"; $("#rText").textContent = d.lost + " went silent · finding another path… " + lostSecs.toFixed(1) + " s"; }
-  else { pill.textContent = "NO ROUTE"; $("#rText").textContent = d.to ? d.to + " cannot reach " + d.gate : "Pick a node"; }
+  if (d.status === "local") {
+    pill.textContent = "AT GATE";
+    $("#rText").textContent = (d.to || "This node") + " is the mesh gate.";
+  } else if (d.status === "direct") {
+    pill.textContent = "DIRECT";
+    $("#rText").textContent = path.join(" → ") + " · one HaLow hop";
+  } else if (d.status === "relayed") {
+    pill.textContent = "RELAYED";
+    $("#rText").textContent = path.join(" → ") + " · " + (path.length - 1) + " HaLow hops";
+  } else {
+    pill.textContent = "NO ROUTE";
+    $("#rText").textContent = d.gate ? (d.to || "This node") + " cannot reach " + d.gate : (d.to || "This node") + " cannot see a mesh gate.";
+  }
 
   const stats = [];
-  const rr = [...(d.events || [])].reverse().find((e) => e.kind === "reroute" && e.secs != null && e.node === d.to);
-  if (rr && Date.now() - rr.t < 60000) stats.push('<span class="rstat win">Rerouted in ' + rr.secs.toFixed(1) + " s</span>");
-  if (d.tp != null && d.status !== "lost") stats.push('<span class="rstat">' + d.tp + " Mb/s</span>");
+  if (d.tp != null && d.status !== "none") stats.push('<span class="rstat">' + d.tp + " Mb/s route estimate</span>");
   $("#rStats").innerHTML = stats.join("");
 
-  // layout: the node on the left, the gate on the right
-  const pos = {}, W = 1000, L = 150, R = 850, MID = 250, TOP = 95, BOT = 405;
-  const draw = path.length ? path : [d.to, d.gate].filter(Boolean);
-  const middles = d.nodes.filter((n) => !n.gate && n.n !== d.to).map((n) => n.n);
-  if (d.to && d.gate && draw.length <= 3 && middles.length <= 2) {
-    // A diamond: one middle node above, one below. They keep their places
-    // between refreshes, so a reroute moves the line, not the nodes.
-    const key = d.to + "|" + [...middles].sort().join(",");
-    if (rSlotsKey !== key) { rSlotsKey = key; rSlots = {}; }
-    if (!Object.keys(rSlots).length) {
-      const relay = draw.length === 3 ? draw[1] : null;
-      const order = relay ? [relay, ...middles.filter((m) => m !== relay)] : [...middles].sort();
-      order.forEach((m, i) => (rSlots[m] = i === 0 ? TOP : BOT));
-    }
-    pos[d.to] = [L, MID];
-    pos[d.gate] = [R, MID];
-    middles.forEach((m) => (pos[m] = [W / 2, rSlots[m] ?? BOT]));
-  } else {
-    // Longer paths: relays across the top, everything else along the bottom.
-    draw.forEach((n, i) => {
-      if (i === 0) pos[n] = [L, MID];
-      else if (i === draw.length - 1) pos[n] = [R, MID];
-      else pos[n] = [L + ((R - L) * i) / (draw.length - 1), TOP];
-    });
-    const others = d.nodes.filter((n) => !pos[n.n] && !n.gate).map((n) => n.n);
-    others.forEach((n, i) => { pos[n] = [W / 2 + (i - (others.length - 1) / 2) * 230, BOT]; });
-  }
+  // Only draw the active path from this node to the gate.
+  const draw = path.length ? path : [d.to].filter(Boolean);
+  const pos = {};
+  draw.forEach((name, i) => {
+    pos[name] = draw.length === 1 ? [500, 250] : [120 + (760 * i) / (draw.length - 1), 250];
+  });
 
   let s = "";
-  // backups, faint
-  (d.alts || []).filter((a) => !a.best && !a.stale).forEach((a) => {
-    if (a.via === "direct") { if (pos[d.to] && pos[d.gate]) s += line(pos[d.to], pos[d.gate], COL.idle, 4, "10 12"); }
-    else if (pos[a.via] && pos[d.to] && pos[d.gate]) { s += line(pos[d.to], pos[a.via], COL.idle, 4, "10 12") + line(pos[a.via], pos[d.gate], COL.idle, 4, "10 12"); }
-  });
-  // the path in use, flowing toward the gate
-  const lost = d.status === "lost";
-  for (let i = 0; i + 1 < path.length; i++) {
+  for (let i = 0; i + 1 < path.length && d.status !== "none"; i++) {
     const a = pos[path[i]], b = pos[path[i + 1]];
-    const c = lost ? COL.bad : d.status === "relayed" ? COL.warn : COL.ok;
+    const c = d.status === "relayed" ? COL.warn : COL.ok;
     s += line(a, b, c, 12, null, 0.28);
-    if (!lost) s += line(a, b, c, 12, null, 1, "flow");
-    else {
-      s += line(a, b, c, 5, "14 12");
-      if ((byName[path[i]] && byName[path[i]].silent) || (byName[path[i + 1]] && byName[path[i + 1]].silent)) {
-        const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
-        s += '<path d="M' + (mx - 16) + " " + (my - 16) + "l32 32M" + (mx + 16) + " " + (my - 16) + 'l-32 32" stroke="' + COL.bad + '" stroke-width="8" stroke-linecap="round"/>';
-      }
-    }
+    s += line(a, b, c, 12, null, 1, "flow");
   }
-  // nodes
-  Object.keys(pos).forEach((n) => {
-    const info = byName[n] || {};
-    const [x, y] = pos[n];
-    const onPath = path.includes(n);
-    let color = info.gate ? COL.gate : onPath ? (d.status === "relayed" && n !== path[0] ? COL.warn : COL.ok) : COL.idle;
-    let sub = info.gate ? "gate · uplink" : n === d.to ? "clients" : onPath ? "relaying" : "standby";
-    if (info.silent) { color = COL.bad; sub = "SILENT" + (info.last != null ? " " + Math.round(info.last / 1000) + " s" : ""); }
-    const icon = info.gate ? RICON.gate : n === d.to ? RICON.phone : RICON.relay;
-    s += svgNode(x, y, n, sub, color, icon, info.silent ? ' class="breathe"' : "");
+  draw.forEach((name, i) => {
+    const atGate = name === d.gate;
+    const isHere = i === 0;
+    const color = d.status === "none" && isHere ? COL.bad : atGate ? COL.gate : d.status === "relayed" && !isHere ? COL.warn : COL.ok;
+    const sub = isHere && atGate ? "this node · gate" : isHere ? "this node" : atGate ? "gate" : "relay";
+    const icon = atGate ? RICON.gate : isHere ? RICON.phone : RICON.relay;
+    s += svgNode(pos[name][0], pos[name][1], name, sub, color, icon, "");
   });
   $("#rSvg").innerHTML = s;
-
-  // paths table
-  $("#rAlts").innerHTML = "<tr><th>Path</th><th>Speed</th><th></th></tr>" + (d.alts || []).map((a) =>
-    "<tr><td>" + (a.via === "direct" ? "direct" : "via " + esc(a.via)) + "</td><td>" + (a.tp != null ? a.tp + " Mb/s" : "—") + "</td><td>" +
-    (a.best ? (a.stale ? '<span class="bad">in use, silent</span>' : '<span class="ok">in use</span>') : a.stale ? '<span class="bad">silent</span>' : '<span class="small">backup</span>') +
-    "</td></tr>").join("");
-
-  // events, newest first
-  $("#rEvents").innerHTML = [...(d.events || [])].reverse().map((e) => {
-    const t = new Date(e.t).toLocaleTimeString();
-    let m = "";
-    if (e.kind === "silent") m = '<span class="bad">' + esc(e.node) + " went silent</span>";
-    else if (e.kind === "back") m = '<span class="ok">' + esc(e.node) + " is back</span>";
-    else if (e.kind === "noroute") m = '<span class="bad">' + esc(e.node) + ": no route</span>";
-    else if (e.kind === "reroute") m = "<b>Rerouted:</b> " + esc((e.path || []).join(" → ")) + (e.secs != null ? ' <span class="ok">' + e.secs.toFixed(1) + " s after " + esc(e.by) + " went silent</span>" : "");
-    else m = "Route: " + esc((e.path || []).join(" → "));
-    return '<li><span class="small">' + t + "</span>  " + m + "</li>";
-  }).join("") || '<li class="small">Nothing yet.</li>';
 }
 
 function line(a, b, color, w, dash, opacity, cls) {
@@ -775,22 +730,14 @@ function line(a, b, color, w, dash, opacity, cls) {
 
 async function refreshRoute() {
   try {
-    let d = await getJSON("/api/route?live=1" + (rTo ? "&to=" + encodeURIComponent(rTo) : ""), 5000);
-    const want = rPickDest(d);
-    if (want && d.to !== want) { rTo = want; d = await getJSON("/api/route?live=1&to=" + encodeURIComponent(want), 5000); }
-    rData = d; rAt = Date.now();
+    rData = await getJSON("/api/route?live=1", 5000);
     renderRoute();
   } catch (_) {
-    $("#rText").textContent = "No answer from the gate at " + new Date().toLocaleTimeString() + ".";
+    $("#rPill").className = "rpill none";
+    $("#rPill").textContent = "NO ANSWER";
+    $("#rText").textContent = "No answer from this node at " + new Date().toLocaleTimeString() + ".";
   }
 }
-$("#rPick").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-n]");
-  if (!b) return;
-  rTo = b.dataset.n;
-  try { localStorage.setItem("parallel-toolchain-route", rTo); } catch (_) {}
-  refreshRoute();
-});
 function setPresent(on) {
   document.body.classList.toggle("present", on);
   $("#rPresent").classList.toggle("hidden", !on);
@@ -799,15 +746,19 @@ function setPresent(on) {
 $("#rPresentBtn").addEventListener("click", () => setPresent(true));
 $("#rPresent").addEventListener("click", () => setPresent(false));
 document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) setPresent(false); });
-setInterval(() => { if (liveTab === "route" && rData && rData.status === "lost") renderRoute(); }, 100);
 
 // ---------- mesh ----------
 async function refreshMesh() {
   try {
     const d = await getJSON("/api/mesh?live=1");
+    if (d.here) $("#meshLede").textContent = "Radios " + d.here + " can hear and their signal.";
     $("#meshNodes").innerHTML = d.nodes.map((n) => {
       let route = "";
-      if (n.role === "gate") route = '<span class="status direct">Gate</span>';
+      if (n.role === "heard") {
+        const l = (n.links && n.links[0]) || {};
+        route = '<div class="big ' + sigClass(l.s) + '">' + dbm(l.s) + '</div><div class="small">signal at this node' +
+          (l.l ? ", link " + esc(l.l === "ESTAB" ? "up" : l.l) : "") + "</div>";
+      } else if (n.role === "gate") route = '<span class="status direct">Gate</span>';
       else if (n.route) {
         const hops = n.route.length - 1;
         const cls = !n.complete ? "none" : hops === 1 ? "direct" : "relayed";
@@ -815,17 +766,17 @@ async function refreshMesh() {
         route = '<div class="route" style="font-size:16px;margin-top:6px">' + routeHTML(n.route) + "</div>" +
           '<span class="status ' + cls + '">' + label + (n.tp != null ? " · " + n.tp + " Mb/s" : "") + "</span>";
       }
-      const links = n.links.length ? '<table style="margin-top:10px"><tr><th>Hears</th><th>Signal</th><th>Sends</th><th>Receives</th><th>Link</th></tr>' +
+      const links = n.role === "heard" ? "" : (n.links.length ? '<table style="margin-top:10px"><tr><th>Hears</th><th>Signal</th><th>Sends</th><th>Receives</th><th>Link</th></tr>' +
         n.links.map((l) => "<tr><td>" + esc(l.n) + '</td><td class="' + sigClass(l.s) + '">' + dbm(l.s) + "</td><td>" +
           (l.tx != null ? l.tx + " Mb/s" : "—") + "</td><td>" + (l.rx != null ? l.rx + " Mb/s" : "—") + "</td><td>" + esc(l.l === "ESTAB" ? "up" : l.l) + "</td></tr>").join("") +
-        "</table>" : "";
+        "</table>" : "");
       return '<div class="card"><div class="node-head">' +
         '<span><span class="node-name">' + esc(n.n || n.ip) + '</span><div class="tag">' + esc(shortModel(n.model)) + "</div></span>" +
         '<span class="tag">' + esc(n.ip) + (n.txp != null ? " · " + n.txp + " dBm TX" : "") + "</span></div>" +
-        (n.err ? '<span class="status none">' + esc(n.err) + "</span>" : route + links) + "</div>";
-    }).join("") || '<div class="muted">No nodes found yet. The gate lists every node it can reach that runs the Toolchain\'s node agent.</div>';
+        (n.err ? '<span class="status none">' + esc(n.err) + "</span>" : "") + (n.err ? links : route + links) + "</div>";
+    }).join("") || '<div class="muted">No HaLow neighbors yet. This page shows whatever radio is in this node.</div>';
   } catch (_) {
-    $("#meshNodes").insertAdjacentHTML("afterbegin", '<div class="small bad">No answer from the gate at ' + new Date().toLocaleTimeString() + ".</div>");
+    $("#meshNodes").insertAdjacentHTML("afterbegin", '<div class="small bad">No answer from this node at ' + new Date().toLocaleTimeString() + ".</div>");
   }
 }
 
@@ -837,7 +788,7 @@ var liveTab = null, liveRun = 0;
 const LIVE = {
   mesh: { jobs: [[3000, refreshMesh]], text: "Live: nodes refresh every 3 seconds." },
   route: { jobs: [[1000, refreshRoute]], text: "Live: the route updates every second." },
-  field: { jobs: [[3000, refreshField], [5000, pingOnce]], text: "Live: signal every 3 seconds, internet check every 5." },
+  field: { jobs: [[3000, refreshField]], text: "Live: signal refreshes every 3 seconds." },
   adsb: { start: () => startADSB(), stop: () => stopADSB(), text: "Live: aircraft update every 2 seconds." },
 };
 function setLiveUI() {
@@ -885,7 +836,7 @@ document.addEventListener("visibilitychange", () => {
   clearTimeout(hiddenTimer);
   hiddenTimer = null;
   if (!document.hidden) return;
-  hiddenTimer = setTimeout(() => { stopLive(); if (typeof closeSDR === "function") closeSDR(); }, 3 * 60 * 1000);
+  hiddenTimer = setTimeout(() => { stopLive(); stopPings(); if (typeof closeSDR === "function") closeSDR(); }, 3 * 60 * 1000);
 });
 refreshField();   // once, to fill the status bar; Start on My Link keeps it live
 
@@ -964,10 +915,12 @@ function renderPeers() {
   if (!peers.size) { ul.innerHTML = '<li class="small">Nobody else yet.</li>'; return; }
   ul.innerHTML = [...peers.entries()].map(([id, p]) => {
     const s = p.stats, st = p.pc.connectionState;
+    const received = s.lossPct == null ? null : Math.max(0, Math.min(100, 100 - s.lossPct));
+    const meterColor = received == null ? "var(--muted)" : "hsl(" + Math.round(received * 1.2) + " 75% 45%)";
     return "<li><b>" + esc(names.get(id) || p.name) + '</b><span class="pstate ' + st + '">' + st + "</span>" +
-      '<div class="meter"><div style="width:' + Math.min(100, Math.round((s.level || 0) * 300)) + '%"></div></div>' +
+      '<div class="small">Packets received: ' + (received == null ? "—" : received + "%") + '</div><div class="meter"><div style="width:' + (received || 0) + "%;background:" + meterColor + '"></div></div>' +
       '<div class="small">' + (s.rtt != null ? "round trip " + s.rtt + " ms · " : "") + (s.jitter != null ? "jitter " + s.jitter + " ms · " : "") +
-      (s.lossPct != null ? "loss " + s.lossPct + "%" : "waiting for audio") + "</div></li>";
+      (s.lossPct != null ? s.lossPct + "% missing" : "waiting for audio") + "</div></li>";
   }).join("");
 }
 
@@ -980,7 +933,6 @@ async function pollStats() {
           const lost = r.packetsLost - prev.lost, recv = r.packetsReceived - prev.recv;
           p.stats.lossPct = lost + recv > 0 ? Math.max(0, Math.round((100 * lost) / (lost + recv))) : 0;
           p.stats.jitter = r.jitter != null ? Math.round(r.jitter * 1000) : null;
-          p.stats.level = r.audioLevel || 0;
           p.stats.prev = { lost: r.packetsLost, recv: r.packetsReceived };
         }
         if (r.type === "candidate-pair" && r.nominated && r.currentRoundTripTime != null) p.stats.rtt = Math.round(r.currentRoundTripTime * 1000);
@@ -1032,25 +984,57 @@ function talk(on) {
 
 async function countState(on) {
   const btn = $("#tCount");
+  const pick = $("#tCountNode");
   btn.disabled = true;
+  const node = pick.value;
   // Give up after a few seconds so a request lost during a reroute cannot
-  // leave the button stuck, then read the real state from the gate.
+  // leave the button stuck, then read the real state from the selected node.
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), 5000);
+  const t = setTimeout(() => ctrl.abort(), 10000);
   try {
     const opts = on === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) };
-    const d = await (await fetch("/api/count", { ...opts, cache: "no-store", signal: ctrl.signal })).json();
+    const url = "/api/count" + (node ? "?node=" + encodeURIComponent(node) : "");
+    const d = await (await fetch(url, { ...opts, cache: "no-store", signal: ctrl.signal })).json();
     btn.classList.toggle("on", d.on);
-    btn.textContent = d.on ? "Stop the count" : "Play count from the gate";
+    const source = pick.options[pick.selectedIndex]?.textContent.replace(" (this node)", "") || "this node";
+    btn.textContent = d.on ? "Stop count from " + source : "Play count from " + source;
+    pick.disabled = d.on;
     if (on && !joined) $("#tStatus").textContent = "Join above to hear it on this phone.";
   } catch (_) {
-    $("#tStatus").textContent = "The gate did not answer. Try again.";
+    $("#tStatus").textContent = "The selected node did not answer. Try again.";
     if (on !== undefined) setTimeout(() => countState(), 1000);
   } finally { clearTimeout(t); }
   btn.disabled = false;
 }
+async function loadCountNodes() {
+  const pick = $("#tCountNode");
+  try {
+    const d = await getJSON("/api/count/nodes", 12000);
+    const nodes = d.nodes || [];
+    const here = nodes.find((n) => n.here);
+    $("#tCountListen").textContent = "Listening on " + (here ? here.n : "this node") + ".";
+    const sources = nodes.filter((n) => !n.here);
+    pick.innerHTML = sources.map((n) => '<option value="' + esc(n.ip) + '">' + esc(n.n) + "</option>").join("");
+    if (!sources.length) {
+      pick.innerHTML = '<option value="">No other node reachable</option>';
+      pick.disabled = true;
+      $("#tCount").disabled = true;
+      setTimeout(loadCountNodes, 3000);
+      return;
+    }
+    pick.disabled = false;
+  } catch (_) {
+    pick.innerHTML = '<option value="">Finding other nodes…</option>';
+    pick.disabled = true;
+    $("#tCount").disabled = true;
+    setTimeout(loadCountNodes, 3000);
+    return;
+  }
+  countState();
+}
 $("#tCount").addEventListener("click", () => countState(!$("#tCount").classList.contains("on")));
-countState();
+$("#tCountNode").addEventListener("change", () => countState());
+loadCountNodes();
 
 $("#tJoinBtn").addEventListener("click", () => join().catch((e) => { $("#tStatus").textContent = "Join failed: " + e.message; $("#tJoinBtn").disabled = false; }));
 $("#tUnmute").addEventListener("click", () => { for (const p of peers.values()) p.audio?.play().catch(() => {}); $("#tUnmute").classList.add("hidden"); });

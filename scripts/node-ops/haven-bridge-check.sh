@@ -109,17 +109,48 @@ check_and_fix() {
         esac
     done
 
-    # ── Check 5: batmesh hardif exists ───────────────────────────────────
-    batmesh_proto=$(uci get network.batmesh.proto 2>/dev/null)
+    # ── Check 5: configured BATMAN hardif exists ─────────────────────────
+    HARDIF_NET="${mesh_net:-batmesh}"
+    batmesh_proto=$(uci get "network.$HARDIF_NET.proto" 2>/dev/null)
     if [ "$batmesh_proto" = "batadv_hardif" ]; then
-        log "OK: network.batmesh proto=batadv_hardif"
+        log "OK: network.$HARDIF_NET proto=batadv_hardif"
     else
-        log "FIXING: Creating network.batmesh as batadv_hardif"
-        uci set network.batmesh=interface
-        uci set network.batmesh.proto='batadv_hardif'
-        uci set network.batmesh.master='bat0'
+        log "FIXING: Creating network.$HARDIF_NET as batadv_hardif"
+        uci set "network.$HARDIF_NET=interface"
+        uci set "network.$HARDIF_NET.proto=batadv_hardif"
+        uci set "network.$HARDIF_NET.master=bat0"
         uci commit network
         needs_restart=1
+    fi
+
+    # ── Check 6: recreated HaLow interface is active in BATMAN ───────────
+    # A wifi reload can leave a valid 802.11s peer detached from bat0.
+    HALOW_RADIO=""
+    for radio in $(uci show wireless | awk -F'[.=]' '/=wifi-device/{print $2}'); do
+        type=$(uci -q get "wireless.$radio.type")
+        band=$(uci -q get "wireless.$radio.band")
+        if [ "$type" = "morse" ] || [ "$band" = "s1g" ]; then
+            HALOW_RADIO="$radio"
+            break
+        fi
+    done
+    HALOW_IFNAME=""
+    if [ -n "$HALOW_RADIO" ]; then
+        HALOW_IFNAME=$(ubus call network.wireless status 2>/dev/null |
+            jsonfilter -e "@.$HALOW_RADIO.interfaces[0].ifname" 2>/dev/null)
+    fi
+    if [ -n "$HALOW_IFNAME" ] && ! batctl if 2>/dev/null |
+        awk -v dev="$HALOW_IFNAME:" '$1 == dev && $2 == "active" { found=1 } END { exit !found }'; then
+        log "FIXING: $HALOW_IFNAME is not active in BATMAN; reattaching $HARDIF_NET"
+        batctl if add "$HALOW_IFNAME" >/dev/null 2>&1 || true
+        sleep 2
+        if batctl if 2>/dev/null |
+            awk -v dev="$HALOW_IFNAME:" '$1 == dev && $2 == "active" { found=1 } END { exit !found }'; then
+            log "FIXED: $HALOW_IFNAME is active in BATMAN"
+        else
+            log "WARNING: direct BATMAN reattach failed; a network restart is required"
+            needs_restart=1
+        fi
     fi
 
     # ── Apply fixes if needed ────────────────────────────────────────────

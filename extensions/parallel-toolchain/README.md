@@ -1,18 +1,27 @@
 # Parallel Toolchain
 
-The source folder, program and service are named `haven-console`.
+A [Haven extension](../README.md), maintained by Parallel. The program and service
+are named `haven-console`.
 
-One page for a Haven mesh, served from the gate. Open it on a phone on any Haven Wi-Fi:
+One page for a Haven mesh, served by every node. Open the address of the node
+whose Wi-Fi the phone joined:
 
 ```text
-https://10.41.0.1:8443
+https://10.41.0.1:8444
 ```
 
-Use your gate's mesh address if it is not `10.41.0.1`. Accept the certificate warning once: the gate makes its own self-signed certificate, and browsers only allow the microphone on HTTPS.
+Haven 2 does not use OpenMANET: its mesh address is stored in UCI and normally
+stays fixed. Run `uci get network.ahwlan.ipaddr` on the node to print it, then
+append `:8444`. Haven 1 nodes running OpenMANET can be reassigned; on those
+nodes, `strings /etc/openmanetd/openmanetd.db` lists known hostnames and
+addresses.
+
+Accept the certificate warning once: each node makes its own self-signed
+certificate, and browsers only allow the microphone on HTTPS.
 
 A bar at the top, on every tab, shows the Wi-Fi network this phone joined with band, channel and signal, the HaLow frequency and channel width, and whether the route to the gate is direct or relayed.
 
-The page opens on the Mesh tab (or the last tab you used) and has four tabs. A link can open a tab directly, for example `https://10.41.0.1:8443/#route`. On a phone it's one column; on a laptop or desktop it uses the width, with the Route diagram beside its path list and event log.
+The page opens on the Mesh tab (or the last tab you used). A link can open a tab directly, for example `https://10.41.0.1:8444/#route`. On a phone it's one column; on a laptop or desktop it uses the available width.
 
 | Tab | What it shows |
 |---|---|
@@ -29,7 +38,7 @@ The Performance tab is adapted from the Field performance app in the Field Netwo
 phone ──Wi-Fi── any node ──HaLow── … ── gate
                   │                        │
             /cgi-bin/haven-node     /cgi-bin/haven-node
-            (agent: radios,         haven-console :8443
+            (agent: radios,         haven-console :8444
              routes, Wi-Fi           reads every agent,
              clients)                serves the page
 ```
@@ -43,7 +52,7 @@ phone ──Wi-Fi── any node ──HaLow── … ── gate
 From a computer that can SSH to the gate, with Go installed (or with `build/haven-console-linux-arm64` already built):
 
 ```sh
-cd tools/haven-console
+cd extensions/parallel-toolchain
 ./install.sh root@<gate address> <point mesh IP> <point mesh IP> ...
 ```
 
@@ -57,7 +66,7 @@ Points are reached through the gate. Each node asks for its root password unless
 
 To remove everything: `./install.sh --remove root@<gate> <points...>`.
 
-The console needs a Raspberry Pi gate (aarch64). The agent runs on any node with `ucode`, `iw`, `batctl` and `uhttpd`, which OpenMANET and Heltec HaLow firmware both have. Nothing is installed with opkg, and no UCI, radio, firewall or key setting changes. Phones reach port 8443 through the `lan` firewall zone, which already accepts input. A firmware update that starts fresh removes the files, so run the installer again afterward.
+The console needs a Raspberry Pi gate (aarch64). The agent runs on any node with `ucode`, `iw`, `batctl` and `uhttpd`, which OpenMANET and Heltec HaLow firmware both have. Nothing is installed with opkg, and no UCI, radio, firewall or key setting changes. Phones reach port 8444 through the `lan` firewall zone, which already accepts input. A firmware update that starts fresh removes the files, so run the installer again afterward.
 
 ## Reading the Performance tab
 

@@ -23,8 +23,8 @@ MESH_IP="10.41.0.1"           # Initial IP; openmanetd may reassign after boot
 MESH_NETMASK="255.255.0.0"
 
 # HaLow radio settings (802.11ah)
-HALOW_CHANNEL="28"        # US: 1-51, channel 28 = 916 MHz
-HALOW_HTMODE="HT80"       # HT20=2MHz, HT40=4MHz, HT80=8MHz
+HALOW_CHANNEL="27"        # US channel 27 = 915.5 MHz
+HALOW_HTMODE="HT10"       # HT10=1MHz, HT20=2MHz, HT40=4MHz, HT80=8MHz
 
 # WiFi AP settings
 WIFI_2GHZ_SSID="green"
@@ -52,6 +52,12 @@ echo ""
 if [ ! -f /etc/openwrt_release ]; then
     echo "ERROR: This script must be run on OpenWrt/OpenMANET"
     exit 1
+fi
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+if [ -f "$SCRIPT_DIR/../node-ops/haven-set-halow.sh" ]; then
+    cp "$SCRIPT_DIR/../node-ops/haven-set-halow.sh" /usr/sbin/haven-set-halow
+    chmod 755 /usr/sbin/haven-set-halow
 fi
 
 echo "[1/7] Setting hostname and password..."

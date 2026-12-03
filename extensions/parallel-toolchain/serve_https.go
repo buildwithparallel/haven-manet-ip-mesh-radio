@@ -8,7 +8,7 @@ import (
 )
 
 // serveHTTPS serves the Toolchain over TLS. A plain HTTP request to the same
-// port is redirected to the https URL, so http://<gate>:8443 reaches the page.
+// port is redirected to the https URL, so http://<node>:8444 reaches the page.
 func serveHTTPS(addr string, srv *http.Server) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {

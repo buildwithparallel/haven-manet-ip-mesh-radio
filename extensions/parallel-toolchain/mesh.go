@@ -134,6 +134,18 @@ type collector struct {
 	refreshedAt time.Time
 }
 
+func (c *collector) notNodeRetry(ip string) time.Duration {
+	// Addresses in -nodes are known Haven nodes. They may be temporarily
+	// unreachable while booting or while the mesh reroutes, so retry them
+	// promptly instead of mistaking them for a client for ten minutes.
+	for _, known := range c.extra {
+		if ip == known {
+			return 15 * time.Second
+		}
+	}
+	return 10 * time.Minute
+}
+
 func newCollector(localAgent string, extra []string) *collector {
 	return &collector{
 		localAgent: localAgent,
@@ -200,18 +212,24 @@ func (c *collector) candidates() []string {
 	return out
 }
 
-func (c *collector) refresh() {
+// refreshLocal updates this node without waiting for any mesh peer. Local UI
+// status must stay responsive even when a remote node is slow or offline.
+func (c *collector) refreshLocal() {
 	local, err := c.fetch(c.localAgent)
 	if err != nil {
-		local = &nodeReading{host: hostname(), role: "gate", err: "local agent: " + err.Error(), at: time.Now()}
+		return // keep the last good local reading through a transient failure
 	}
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.selfIP = local.ip
 	if local.ip != "" {
 		c.readings[local.ip] = local
 		c.lastOK[local.ip] = time.Now()
 	}
-	c.mu.Unlock()
+}
+
+func (c *collector) refresh() {
+	c.refreshLocal()
 
 	// One node at a time: in field testing, parallel reads over a slow HaLow
 	// hop made the slowest node time out and vanish from the page.
@@ -241,7 +259,7 @@ func (c *collector) refresh() {
 				c.readings[ip] = &nodeReading{host: prev.host, ip: ip, role: prev.role, mac: prev.mac, dev: prev.dev, model: prev.model, err: "no answer", at: time.Now(), stations: map[string]*float64{}}
 			}
 		default:
-			c.notNode[ip] = time.Now().Add(10 * time.Minute) // a phone or laptop
+			c.notNode[ip] = time.Now().Add(c.notNodeRetry(ip))
 		}
 		c.mu.Unlock()
 	}
@@ -308,6 +326,22 @@ func (c *collector) view() *view {
 		}
 	}
 	return v
+}
+
+func (v *view) local(selfIP string) *nodeReading {
+	var fallback *nodeReading
+	for _, n := range v.nodes {
+		if n.ip != selfIP {
+			continue
+		}
+		if n.err == "" {
+			return n
+		}
+		if fallback == nil {
+			fallback = n
+		}
+	}
+	return fallback
 }
 
 func (v *view) name(mac string) string {
@@ -387,7 +421,7 @@ func (c *collector) fieldHandler(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("live") != "" { // a live view keeps the mesh polling; a one-off look doesn't
 		watchers.touch()
 	}
-	c.fresh(10 * time.Second)
+	c.refreshLocal()
 	v := c.view()
 	ip := clientIP(r)
 	mac := ""
@@ -400,11 +434,24 @@ func (c *collector) fieldHandler(w http.ResponseWriter, r *http.Request) {
 		mac = readARP()[ip]
 	}
 	out := map[string]any{"ip": ip}
+	if here := v.local(c.selfIP); here != nil && here.host != "" {
+		out["here"] = here.host
+	}
 	if v.gate != nil {
 		out["gate"] = v.gate.host
 	}
 	if mac == "" {
-		out["note"] = "This device was not found on the mesh."
+		// The page is served by this node, so its own radio is still worth showing.
+		if here := v.local(c.selfIP); here != nil {
+			out["on"] = here.host
+			out["model"] = here.model
+			out["txp"] = here.txp
+			out["heard"] = heardFrom(v, here)
+			if here.halowMHz != nil {
+				out["halowch"] = map[string]any{"mhz": here.halowMHz, "w": here.halowBW, "pw": here.halowPBW, "ch": here.halowCh}
+			}
+		}
+		out["note"] = "Showing what this node's radio hears."
 		writeJSON(w, out)
 		return
 	}
@@ -419,12 +466,19 @@ func (c *collector) fieldHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if joined == nil {
-		out["note"] = "Not connected to a node's Wi-Fi."
+		if here := v.local(c.selfIP); here != nil {
+			out["on"] = here.host
+			out["model"] = here.model
+			out["txp"] = here.txp
+			out["heard"] = heardFrom(v, here)
+		}
+		out["note"] = "Showing what this radio hears."
 		writeJSON(w, out)
 		return
 	}
 	out["on"] = joined.host
 	out["model"] = joined.model
+	out["txp"] = joined.txp
 	if sig != nil && *sig != 0 {
 		out["wifi"] = *sig
 	}
@@ -446,8 +500,9 @@ func (c *collector) fieldHandler(w http.ResponseWriter, r *http.Request) {
 	if joined.halowMHz != nil {
 		out["halowch"] = map[string]any{"mhz": joined.halowMHz, "w": joined.halowBW, "pw": joined.halowPBW, "ch": joined.halowCh}
 	}
+	out["heard"] = heardFrom(v, joined)
 	if v.gate == nil {
-		out["note"] = "The gate has no reading yet."
+		out["note"] = "The gate is not reachable. These are the radios this node hears."
 		writeJSON(w, out)
 		return
 	}
@@ -470,42 +525,98 @@ func (c *collector) meshHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	c.fresh(10 * time.Second)
 	v := c.view()
-	type link struct {
-		N  string   `json:"n"`
-		S  *float64 `json:"s"`
-		TX *float64 `json:"tx"`
-		RX *float64 `json:"rx"`
-		L  string   `json:"l"`
+	nodes := assembleMesh(v, c.selfIP)
+	out := map[string]any{"nodes": nodes}
+	if here := v.local(c.selfIP); here != nil {
+		out["here"] = here.host
 	}
-	type node struct {
-		N        string   `json:"n"`
-		IP       string   `json:"ip"`
-		Role     string   `json:"role"`
-		Model    string   `json:"model,omitempty"`
-		Txp      *float64 `json:"txp,omitempty"`
-		Err      string   `json:"err,omitempty"`
-		Links    []link   `json:"links"`
-		Route    []string `json:"route,omitempty"`
-		Complete bool     `json:"complete"`
-		TP       *float64 `json:"tp,omitempty"`
-		Age      int      `json:"age"`
+	writeJSON(w, out)
+}
+
+// meshLink is one row of "this radio hears that one".
+type meshLink struct {
+	N   string   `json:"n"`
+	S   *float64 `json:"s"`
+	TX  *float64 `json:"tx"`
+	RX  *float64 `json:"rx"`
+	L   string   `json:"l"`
+	Txp *float64 `json:"txp,omitempty"`
+}
+
+type meshNode struct {
+	N        string     `json:"n"`
+	IP       string     `json:"ip"`
+	Role     string     `json:"role"`
+	Model    string     `json:"model,omitempty"`
+	Txp      *float64   `json:"txp,omitempty"`
+	Err      string     `json:"err,omitempty"`
+	Links    []meshLink `json:"links"`
+	Route    []string   `json:"route,omitempty"`
+	Complete bool       `json:"complete"`
+	TP       *float64   `json:"tp,omitempty"`
+	Age      int        `json:"age"`
+}
+
+func linkFrom(name string, p peerReading) meshLink {
+	return meshLink{N: name, S: p.signal, TX: p.txMbps, RX: p.rxMbps, L: p.plink}
+}
+
+func heardFrom(v *view, n *nodeReading) []meshLink {
+	if n == nil {
+		return nil
 	}
-	nodes := []node{}
+	out := make([]meshLink, 0, len(n.peers))
+	for _, p := range n.peers {
+		if p.mac == "" {
+			continue
+		}
+		link := linkFrom(v.name(p.mac), p)
+		if peer := v.byMAC[p.mac]; peer != nil {
+			link.Txp = peer.txp
+		}
+		out = append(out, link)
+	}
+	return out
+}
+
+// assembleMesh lists every node the console could read, plus any HaLow
+// neighbor the local radio hears whose own agent did not answer. A phone on
+// this node can then see that signal with the gate out of range.
+func assembleMesh(v *view, selfIP string) []meshNode {
+	nodes := []meshNode{}
+	seenMAC := map[string]bool{}
 	for _, n := range v.nodes {
-		nd := node{N: n.host, IP: n.ip, Role: n.role, Model: n.model, Txp: n.txp, Err: n.err, Links: []link{}, Age: int(time.Since(n.at).Seconds())}
+		nd := meshNode{N: n.host, IP: n.ip, Role: n.role, Model: n.model, Txp: n.txp, Err: n.err, Links: []meshLink{}, Age: int(time.Since(n.at).Seconds())}
 		for _, p := range n.peers {
-			nd.Links = append(nd.Links, link{N: v.name(p.mac), S: p.signal, TX: p.txMbps, RX: p.rxMbps, L: p.plink})
+			nd.Links = append(nd.Links, linkFrom(v.name(p.mac), p))
 		}
 		if v.gate != nil && n.mac != "" && n != v.gate && n.err == "" {
-			// The node's own route toward the gate, from its own table.
 			nd.Route, nd.Complete = v.chain(n, v.gate.mac)
 			if r := routeTo(n, v.gate.mac); r != nil {
 				nd.TP = r.tp
 			}
 		}
+		if n.mac != "" {
+			seenMAC[n.mac] = true
+		}
 		nodes = append(nodes, nd)
 	}
-	writeJSON(w, map[string]any{"nodes": nodes})
+	here := v.local(selfIP)
+	if here == nil {
+		return nodes
+	}
+	for _, p := range here.peers {
+		if p.mac == "" || seenMAC[p.mac] || v.byMAC[p.mac] != nil {
+			continue
+		}
+		seenMAC[p.mac] = true
+		nodes = append(nodes, meshNode{
+			N:     v.name(p.mac),
+			Role:  "heard",
+			Links: []meshLink{linkFrom(here.host, p)},
+		})
+	}
+	return nodes
 }
 
 func readLeases() [][2]string { // [mac, ip]
