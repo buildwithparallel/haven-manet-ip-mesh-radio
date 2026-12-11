@@ -49,6 +49,20 @@ Adding or removing USB devices (e.g., plugging in a hub) changes the USB bus enu
 
 **Fix:** `wifi up radio1` restarts the radio on its new path.
 
+### HaLow USB radio only works in the port it was set up on
+
+**Symptom:** After moving the USB HaLow radio (MM8108 USB, or a Gateworks card on a USB cable) to another USB port, LuCI shows no HaLow radio and the mesh stays down. `logread | grep wifi-morse` shows `Ignoring phyN, as Morse device  already exists.`
+
+**Cause:** A bug in the firmware's `/lib/wifi/morse.sh` (package `netifd-morse`). When the saved USB path no longer exists, it skips the radio instead of updating the path. `wifi up` does not help.
+
+**Fix:** Run once on the node:
+
+```bash
+wget -O- https://raw.githubusercontent.com/buildwithparallel/haven-manet-ip-mesh-radio/main/scripts/node-ops/haven-usb-halow-fix.sh | sh
+```
+
+After that, move the radio to any port, wait about 10 seconds, and refresh LuCI. Tested with a Gateworks MM8108 card over USB in all four Pi 5 ports. A firmware upgrade undoes the fix, so run the script again afterwards.
+
 ### RTL-SDR not detected via extension cable
 
 The RTL-SDR V3 may not enumerate through cheap USB extension cables due to signal integrity or power issues.

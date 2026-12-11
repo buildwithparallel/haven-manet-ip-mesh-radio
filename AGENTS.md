@@ -243,6 +243,17 @@ uci show wireless | grep -E "mesh_id|key|channel|mesh_fwding"
 
 Required: mesh_id=`haven`, key=`havenmesh`, same channel, mesh_fwding=`0`
 
+#### 7. USB HaLow radio gone after moving it to another USB port (Pi 5)
+
+**Symptom:** The HaLow radio worked, was moved to a different USB port, and now LuCI shows no HaLow radio. `logread | grep wifi-morse` shows `Ignoring phyN, as Morse device  already exists.`
+
+**Cause:** A bug in the firmware's `/lib/wifi/morse.sh` keeps the old USB path instead of updating it.
+
+**Fix:**
+```bash
+wget -O- https://raw.githubusercontent.com/buildwithparallel/haven-manet-ip-mesh-radio/main/scripts/node-ops/haven-usb-halow-fix.sh | sh
+```
+
 ### Boot health check
 
 Install `haven-bridge-check.sh` on every node to auto-repair on boot:

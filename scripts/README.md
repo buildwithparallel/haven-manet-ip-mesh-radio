@@ -20,6 +20,7 @@ Automated setup and utility scripts for Haven mesh nodes.
 | `node-ops/haven-bridge-check.sh` | Boot-time health check — auto-repairs BATMAN bridge | All mesh nodes |
 | `node-ops/haven-diag.sh` | Diagnose mesh problems — prints plain-English verdicts | Any node |
 | `node-ops/haven-set-halow.sh` | Change HaLow channel/width live, reattach BATMAN, and roll back invalid settings | Any node |
+| `node-ops/haven-usb-halow-fix.sh` | Let a USB HaLow radio work in any USB port (fixes a firmware detect bug) | Haven 2 / Pi 5 nodes |
 | `tools/rns_status.py` | Live Reticulum + HaLow network dashboard | Any node |
 | `tools/rns_send.py` | Send a message over Reticulum | Sender node |
 | `tools/rns_receive.py` | Receive messages over Reticulum | Receiver node |
